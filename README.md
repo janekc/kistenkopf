@@ -48,9 +48,10 @@ bundle. Without them, the game synthesises every effect procedurally at start-up
 
 ## Development notes
 
-**Tests.** `cargo test` runs 46 tests: unit tests in `src/sim/*`, `src/maps/` and `src/audio/synth.rs`, plus the behavioural tests in `src/sim/tests.rs`. They cover:
+**Tests.** `cargo test` runs 47 tests: unit tests in `src/sim/*`, `src/maps/` and `src/audio/synth.rs`, plus the behavioural tests in `src/sim/tests.rs`. They cover:
 * weapon stats, damage/fire-rate/ammo upgrades and the shotgun spread;
 * combo multiplier growth, decay and permanent unlocks, plus the level and devil tables;
+* clearing level 1 in room 1 starts level 2, and the live-zombie counter returns to zero;
 * kill scoring, explosion falloff, and barrel chain reactions with a range limit;
 * the flow field, and a zombie routing around a wall to attack the player;
 * wall collision, un-normalised diagonals, grenade power and fuse, and barrel placement;
@@ -84,6 +85,7 @@ Details are in SPEC §12.
    * Grenade wind-up is measured in ticks.
 3. **Bullet rays only hit ahead of the muzzle.** The original tested against an infinite line.
 4. **The fixed timestep allows up to 4 catch-up ticks per frame.** The original allowed 1, so it slowed down on frame drops.
+   Frames between two ticks are drawn with **interpolated positions and camera** (one tick of latency), so motion is smooth on modern displays. The simulation itself stays at 25 Hz.
 5. **All 18 rooms are unlocked**, including the ones that required hosting on Crazy Monkey Games.
 6. **Front-end extras are dropped:** intro movie, high-score submission, tracking and context menu. The menus are minimal.
 7. **Unreachable content is not implemented:** Devastator, Smart Bomb, D-Laser and homing missiles.

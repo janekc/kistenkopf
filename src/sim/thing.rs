@@ -459,6 +459,10 @@ pub struct Thing {
     pub object_cell: Option<CellId>,
     pub deleted: bool,
     pub alpha: f64,
+    /// Class counted in `mThingCounters` (zombie/devil), fixed when added.
+    /// Stored separately because `kind` is swapped out while the thing is
+    /// being processed, and a corpse deletes itself during processing.
+    pub tally: Option<CreatureKind>,
     pub kind: Kind,
 }
 

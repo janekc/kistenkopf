@@ -350,12 +350,11 @@ impl World {
         if t.id == 0 {
             t.id = t.uid;
         }
-        if let Some(c) = t.creature() {
-            match c.kind {
-                CreatureKind::Zombie => self.zombie_count += 1,
-                CreatureKind::Devil => self.devil_count += 1,
-                CreatureKind::Player => {}
-            }
+        t.tally = t.creature().map(|c| c.kind);
+        match t.tally {
+            Some(CreatureKind::Zombie) => self.zombie_count += 1,
+            Some(CreatureKind::Devil) => self.devil_count += 1,
+            _ => {}
         }
         let uid = t.uid;
         self.things.insert(uid, t);
@@ -381,6 +380,7 @@ impl World {
             object_cell: None,
             deleted: false,
             alpha: 100.0,
+            tally: None,
             kind,
         }
     }
@@ -397,12 +397,10 @@ impl World {
             return;
         }
         t.deleted = true;
-        if let Some(c) = t.creature() {
-            match c.kind {
-                CreatureKind::Zombie => self.zombie_count -= 1,
-                CreatureKind::Devil => self.devil_count -= 1,
-                CreatureKind::Player => {}
-            }
+        match t.tally {
+            Some(CreatureKind::Zombie) => self.zombie_count -= 1,
+            Some(CreatureKind::Devil) => self.devil_count -= 1,
+            _ => {}
         }
         self.pending_delete.push(t.uid);
     }

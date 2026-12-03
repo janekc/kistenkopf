@@ -631,3 +631,6 @@ Found while building Phase 3; README.md lists them too.
     * Camera tracking, shake and flash update once per simulation tick. The original drew once per tick, so this is equivalent.
 14. **Zombie ambience** counts zombies within about ±10.5 × 8 cells of any player instead of those actually drawn, and assumes each ambience sample lasts 2 s.
 15. **Audio loading** runs in a background coroutine so a browser waiting on `decodeAudioData` (or a user gesture) never blocks the menu.
+16. **Render interpolation.** The simulation still runs at a fixed `25 × GameSpeed` Hz. Each rendered frame draws thing positions and the camera blended between the previous and the current tick, so motion is smooth on high-refresh displays; the camera is rounded to whole pixels afterwards. This adds one tick (40 ms) of display latency.
+    * Things that just appeared, or moved more than 2 cells in one tick (respawn), are drawn at their current position.
+    * Shake, flash, animation frames and the invulnerability blink stay per tick, exactly as in the original. Before this, every frame between two ticks was identical: the camera jumped about 5 px every 40 ms, which looked like flicker.

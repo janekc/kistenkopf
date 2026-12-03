@@ -137,7 +137,9 @@ impl Game {
         if self.world.outcome.is_some() {
             self.end_timer += get_frame_time() as f64;
         }
-        self.renderer.draw(&self.world, self.paused);
+        // Draw between the last two ticks so motion is smooth at any refresh rate.
+        let alpha = if self.paused || self.world.outcome.is_some() { 1.0 } else { (self.acc * self.tick_rate()) as f32 };
+        self.renderer.draw(&self.world, self.paused, alpha);
         true
     }
 }
@@ -457,7 +459,7 @@ mod autoplay {
             if i % 2 == 0 {
                 g.step(&[k, k], audio);
             }
-            g.renderer.draw(&g.world, false);
+            g.renderer.draw(&g.world, false, 1.0);
             if i + 1 == frames {
                 get_screen_data().export_png(&shot);
             }

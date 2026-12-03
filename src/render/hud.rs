@@ -4,6 +4,7 @@
 use macroquad::prelude::*;
 
 use crate::sim::math::{CELL_PX, V3};
+use crate::sim::thing::Thing;
 use crate::sim::weapon::INFINITE_AMMO;
 use crate::sim::{DEATHMATCH_KILLS, Event, Mode, MsgColor, World};
 
@@ -66,7 +67,7 @@ impl Hud {
 
     /// `views`: screen rect of each view, its room-pixel origin and its
     /// room-to-view scale.
-    pub fn draw(&self, world: &World, scale: f32, off: Vec2, views: &[(Rect, Vec2, f32)], paused: bool) {
+    pub fn draw(&self, world: &World, scale: f32, off: Vec2, views: &[(Rect, Vec2, f32)], paused: bool, pos_of: &dyn Fn(&Thing) -> V3) {
         let v = |x: f32, y: f32| vec2(off.x + x * scale, off.y + y * scale);
         let text = |s: &str, x: f32, y: f32, size: f32, c: Color| {
             let p = v(x, y);
@@ -86,9 +87,10 @@ impl Hud {
             if !pd.visible || t.is_dead() {
                 continue;
             }
+            let pos = pos_of(t);
             for (rect, origin, s) in views {
-                let px = (t.pos.x * CELL_PX) as f32;
-                let py = (t.pos.y * CELL_PX) as f32;
+                let px = (pos.x * CELL_PX) as f32;
+                let py = (pos.y * CELL_PX) as f32;
                 let sx = rect.x + (px - origin.x) * s * scale;
                 let sy = rect.y + (py - origin.y) * s * scale;
                 if !rect.contains(vec2(sx, sy)) {

@@ -3,6 +3,8 @@
 pub mod figures;
 pub mod hud;
 
+use std::collections::BTreeMap;
+
 use macroquad::prelude::*;
 
 use crate::maps::MapData;
@@ -78,6 +80,12 @@ pub struct Renderer {
     pending_decals: Vec<Event>,
     pub hud: Hud,
     frame: u64,
+    /// Render interpolation: thing positions and view origins at the previous
+    /// tick, and how far (0..1) the current frame is between that tick and now.
+    prev_pos: BTreeMap<u32, V3>,
+    cur_pos: BTreeMap<u32, V3>,
+    prev_view: [Option<Vec2>; 2],
+    alpha: f32,
 }
 
 impl Renderer {
@@ -123,7 +131,27 @@ impl Renderer {
             pending_decals: Vec::new(),
             hud: Hud::default(),
             frame: 0,
+            prev_pos: BTreeMap::new(),
+            cur_pos: BTreeMap::new(),
+            prev_view: [None; 2],
+            alpha: 1.0,
         }
+    }
+
+    /// Position of a thing for drawing: interpolated between the previous and
+    /// the current tick. Things that just appeared or teleported (respawn) snap.
+    pub fn pos_of(&self, t: &Thing) -> V3 {
+        match self.prev_pos.get(&t.uid) {
+            Some(&p) if p.dist2d(t.pos) < 2.0 => p + (t.pos - p) * self.alpha as f64,
+            _ => t.pos,
+        }
+    }
+
+    /// View origin of view `i` for this frame (interpolated, whole pixels).
+    fn view_origin(&self, i: usize) -> Vec2 {
+        let cur = self.view_pos[i];
+        let prev = self.prev_view[i].unwrap_or(cur);
+        (prev + (cur - prev) * self.alpha + self.shake).round()
     }
 
     /// React to simulation events (decals, shake, HUD text).
@@ -142,6 +170,8 @@ impl Renderer {
 
     /// Per-tick camera work (`Process_Tracking`, `Process_Shake`, `Process_Brightness`).
     pub fn on_tick(&mut self, world: &World) {
+        self.prev_pos = std::mem::take(&mut self.cur_pos);
+        self.cur_pos = world.things.iter().map(|(u, t)| (*u, t.pos)).collect();
         let dm = world.config.mode == Mode::DeathMatch;
         if dm {
             for i in 0..2 {
@@ -173,7 +203,9 @@ impl Renderer {
                     let hi = area - (size + cell);
                     (v - size / 2.0).round().max(cell).min(hi.max(cell))
                 };
-                self.view_pos[i] = vec2(clamp_axis(c.x, vw, self.room_px.x), clamp_axis(c.y, vh, self.room_px.y));
+                let new = vec2(clamp_axis(c.x, vw, self.room_px.x), clamp_axis(c.y, vh, self.room_px.y));
+                self.prev_view[i] = Some(if self.prev_view[i].is_some() { self.view_pos[i] } else { new });
+                self.view_pos[i] = new;
             }
         }
         self.shake = -self.shake * 0.5;
@@ -204,12 +236,14 @@ impl Renderer {
         set_default_camera();
     }
 
-    /// Draw the whole frame to the screen.
-    pub fn draw(&mut self, world: &World, paused: bool) {
+    /// Draw the whole frame to the screen. `alpha` (0..1) is how far the
+    /// frame lies between the previous and the current simulation tick.
+    pub fn draw(&mut self, world: &World, paused: bool, alpha: f32) {
         self.frame += 1;
+        self.alpha = alpha.clamp(0.0, 1.0);
         self.stamp_decals();
         for i in 0..self.views.len() {
-            let origin = (self.view_pos[i] + self.shake).round();
+            let origin = self.view_origin(i);
             self.draw_view(world, i, origin);
         }
         set_default_camera();
@@ -220,7 +254,7 @@ impl Renderer {
         if self.views.len() == 1 {
             let r = Rect::new(off.x, off.y, VIEW_W * scale, VIEW_H * scale);
             draw_texture_ex(&self.views[0].rt.texture, r.x, r.y, WHITE, DrawTextureParams { dest_size: Some(vec2(r.w, r.h)), ..Default::default() });
-            view_rects.push((r, self.view_pos[0] + self.shake, 1.0));
+            view_rects.push((r, self.view_origin(0), 1.0));
         } else {
             let s = VIEW_W / 2.0 / SPLIT;
             for i in 0..2 {
@@ -230,11 +264,11 @@ impl Renderer {
                 let y = off.y + (VIEW_H - SPLIT * s) / 2.0 * scale;
                 let r = Rect::new(x, y, SPLIT * s * scale, SPLIT * s * scale);
                 draw_texture_ex(&self.views[i].rt.texture, r.x, r.y, WHITE, DrawTextureParams { dest_size: Some(vec2(r.w, r.h)), ..Default::default() });
-                view_rects.push((r, self.view_pos[i] + self.shake, s));
+                view_rects.push((r, self.view_origin(i), s));
             }
             draw_line(off.x + VIEW_W / 2.0 * scale, off.y, off.x + VIEW_W / 2.0 * scale, off.y + VIEW_H * scale, 2.0 * scale, BLACK);
         }
-        self.hud.draw(world, scale, off, &view_rects, paused);
+        self.hud.draw(world, scale, off, &view_rects, paused, &|t| self.pos_of(t));
     }
 
     fn draw_view(&self, world: &World, i: usize, origin: Vec2) {
@@ -261,11 +295,12 @@ impl Renderer {
             if t.cell.is_none() || matches!(t.kind, Kind::Bullet(_)) {
                 continue;
             }
-            let p = to_px(t.pos);
+            let pos = self.pos_of(t);
+            let p = to_px(pos);
             if !view.contains(p) {
                 continue;
             }
-            let key = if t.flags & tf::SORT_FLOOR != 0 { (t.pos.y.floor() * 32.0) as f32 } else { (t.pos.y * 32.0).floor() as f32 };
+            let key = if t.flags & tf::SORT_FLOOR != 0 { (pos.y.floor() * 32.0) as f32 } else { (pos.y * 32.0).floor() as f32 };
             items.push((key, 1, Item::Thing(t)));
         }
         items.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
@@ -288,7 +323,8 @@ impl Renderer {
     }
 
     fn draw_thing(&self, t: &Thing) {
-        let p = to_px(t.pos);
+        let pos = self.pos_of(t);
+        let p = to_px(pos);
         let a = (t.alpha as f32 / 100.0).clamp(0.0, 1.0);
         match &t.kind {
             Kind::Creature(c) => {
@@ -300,7 +336,7 @@ impl Renderer {
                         }
                         let idx = pd.map_or(0, |pd| pd.index.min(1));
                         let w = pd.map(|pd| pd.current);
-                        let m = w.filter(|w| weapon_position(t.pos, t.angle, *w) != t.pos).map(|w| to_px(weapon_position(t.pos, t.angle, w)));
+                        let m = w.filter(|w| weapon_position(pos, t.angle, *w) != pos).map(|w| to_px(weapon_position(pos, t.angle, w)));
                         (self.styles[idx], w, m)
                     }
                     CreatureKind::Zombie => (figures::zombie_style(), None, None),
@@ -330,7 +366,7 @@ impl Renderer {
             }
             Kind::Rocket(_) => figures::draw_rocket(p.x, p.y, t.angle as f32),
             Kind::Grenade(_) => {
-                let ground = to_px(V3::new(t.pos.x, t.pos.y, 0.0));
+                let ground = to_px(V3::new(pos.x, pos.y, 0.0));
                 figures::draw_grenade(ground.x, ground.y, ground.y - p.y);
             }
             Kind::FireBall(f) => figures::draw_fireball(p.x, p.y, f.damage_multiply, (self.frame % 1000) as f32),

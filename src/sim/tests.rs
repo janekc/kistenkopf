@@ -120,7 +120,39 @@ fn kill_scores_with_multiplier_and_raises_combo() {
     // The corpse disappears after its dead time (2 s) and the combo decays.
     run(&mut w, 200);
     assert!(!w.things.contains_key(&z));
+    assert_eq!(w.zombie_count, 0, "the live-zombie counter must drop when the corpse is removed");
     assert_eq!(w.upgrades.multiplier, 1);
+}
+
+#[test]
+fn clearing_level_one_starts_level_two() {
+    let mut w = World::new(config(), &maps::room(0));
+    let mut level_up_tick = None;
+    for tick in 0..6000 {
+        player_mut(&mut w).invincible = 1_000;
+        // Kill every zombie as soon as it can be hit.
+        let targets: Vec<(u32, V3)> = w
+            .things
+            .values()
+            .filter(|t| t.affect_flags & af::BULLET != 0 && t.creature().is_some_and(|c| c.kind == CreatureKind::Zombie))
+            .map(|t| (t.uid, t.pos))
+            .collect();
+        for (uid, pos) in targets {
+            let a = Affect { kind: af::BULLET, damage: 1000.0, affector_id: 0, affector_pos: pos + V3::new(1.0, 0.0, 0.0), affector_angle: 0.0, range: 0.0 };
+            w.affect(uid, &a);
+        }
+        w.step(&idle());
+        if w.upgrades.level_index == 2 {
+            level_up_tick = Some(tick);
+            break;
+        }
+    }
+    assert!(level_up_tick.is_some(), "level 2 never started: kills={} zombie_count={} quota={:?}", w.kills, w.zombie_count, w.upgrades.level);
+    assert_eq!(w.kills, 10, "level 1 has exactly 10 zombies");
+    assert_eq!(w.zombie_count, 0);
+    // Level 2 spawns a new wave.
+    run(&mut w, 200);
+    assert!(w.zombie_count > 0, "level 2 spawns zombies again");
 }
 
 #[test]
