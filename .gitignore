@@ -1,0 +1,8 @@
+/target
+/web/dist
+# Generated from the original game's sound effects (tools/convert_sfx.sh).
+/assets/sfx
+# The original SWF and everything decompiled from it are third-party,
+# copyrighted material: keep them local unless you have the rights to share.
+/assets/original
+/decompiled

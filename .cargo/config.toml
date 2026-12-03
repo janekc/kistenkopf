@@ -1,0 +1,4 @@
+# quad-snd's web audio functions are JS imports provided by mq_js_bundle.js at
+# runtime; recent rust-lld no longer allows undefined imports by default.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "link-arg=--allow-undefined"]

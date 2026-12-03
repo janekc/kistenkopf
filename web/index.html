@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Boxhead 2Play</title>
+    <style>
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+        canvas { display: block; width: 100%; height: 100%; outline: none; }
+    </style>
+</head>
+<body>
+    <canvas id="glcanvas" tabindex="1"></canvas>
+    <!-- The stock bundle's quad-net plugin assigns this undeclared global under
+         "use strict"; declaring it here keeps the console clean. -->
+    <script>var register_plugin;</script>
+    <script src="mq_js_bundle.js"></script>
+    <script>load("boxhead.wasm");</script>
+</body>
+</html>
